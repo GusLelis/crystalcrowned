@@ -1,4 +1,4 @@
-# Crystal Crowned 1.0.1, stage 1 · Setup
+# Crystal Crowned 1.1.0, stage 2 · Setup
 
 ## Put it on GitHub
 1. On GitHub: **New repository** → name it `crystal-crowned` → **Public** (free GitHub Pages needs that) → Create.
@@ -15,4 +15,6 @@ Only the app's code goes there. Your data never does, so don't upload backup fil
 4. Make a first backup after a few days of logs.
 
 ## Updating later
-Upload the new files over the old ones, then open the app, close it fully and open it again. Your PIN and data stay. Back up first.
+1. Back up first.
+2. Upload the new files over the old ones on the repository's main page and commit.
+3. When the **Actions** tab shows a green check, open the app: **Settings → Check for updates**.

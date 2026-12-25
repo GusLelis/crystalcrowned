@@ -1,7 +1,7 @@
 /* Crystal Crowned offline copy. Everything is served from the phone; a new version replaces the whole set at once.
    Only this app's own caches are ever cleared, so other apps on the same address are left alone. */
-var PREFIX='crystal-crowned-',CACHE=PREFIX+'v1.0.1',READER=PREFIX+'reader-7';
-var CORE=['./','index.html','styles.css','rules.js','vault.js','screen.js','app.js','manifest.webmanifest','icon-180.png','icon-192.png','icon-512.png',
+var PREFIX='crystal-crowned-',CACHE=PREFIX+'v1.1.0',READER=PREFIX+'reader-7';
+var CORE=['./','index.html','styles.css','rules.js','vault.js','screen.js','books.js','app.js','manifest.webmanifest','icon-180.png','icon-192.png','icon-512.png',
  'fonts/cormorant-garamond-latin-600-normal.woff2','fonts/cormorant-garamond-latin-ext-600-normal.woff2',
  'fonts/inter-latin-400-normal.woff2','fonts/inter-latin-600-normal.woff2','fonts/inter-latin-700-normal.woff2',
  'fonts/inter-latin-ext-400-normal.woff2','fonts/inter-latin-ext-600-normal.woff2','fonts/inter-latin-ext-700-normal.woff2'];

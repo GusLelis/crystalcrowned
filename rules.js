@@ -20,7 +20,6 @@ var SLOTS={
 var STREAMS={reading:'Reading',meditation:'Meditation',worldbuilding:'Worldbuilding & fiction',drawing:'Drawing',watch:'Watch list'};
 function slotsFor(ds){var d=dow(ds);return d===6?['channel','feed']:d===0?['channel','feed']:['bed','gap','lunch'];}
 function day(D,ds){return D.days[ds]||{slots:{}};}
-function kept(D,ds,id){return day(D,ds).slots[id]||null;}
 
 /* A night of sleep. Row D = the night that starts on the evening of D. */
 function sleepHours(s){
@@ -36,21 +35,27 @@ function closed(D,ds,now){
   if(add(ds,1)<t)return true;
   return !!day(D,ds).sleep||new Date(now||Date.now()).getHours()>=12;
 }
-function hasReading(D,ds){var s=day(D,ds).slots,m=0;Object.keys(s).forEach(function(k){if(s[k].stream==='reading')m+=s[k].min;});return m>=10;}
-function full(e){return !!e&&!e.floor;}
+/* Everything logged on a day: typed slots plus reading sessions, one line per slot. Up to 20 min of sessions in a slot is a Floor. */
+function entries(D,ds){
+  var s=day(D,ds).slots,o=Object.keys(s).map(function(k){return Object.assign({slot:k},s[k]);}),by={};
+  D.sessions.forEach(function(x){if(x.day===ds){var e=by[x.slot]||(by[x.slot]={slot:x.slot,min:0,stream:'reading',sessions:[]});e.min+=x.min;e.sessions.push(x);}});
+  Object.keys(by).forEach(function(k){by[k].floor=by[k].min<=20;o.push(by[k]);});return o;
+}
+function hasReading(D,ds){return entries(D,ds).reduce(function(m,e){return m+(e.stream==='reading'?e.min:0);},0)>=10;}
+function full(D,ds,id){return entries(D,ds).some(function(e){return e.slot===id&&!e.floor;});}
 /* Plan label. open:true = the label can still change. */
 function plan(D,ds,now){
   var d=dow(ds),label=null;
   if(d===0){
-    var satCh=full(kept(D,add(ds,-1),'channel')),ch=full(kept(D,ds,'channel'))&&satCh;
-    if(ch||full(kept(D,ds,'feed')))label='Planned';else if(hasReading(D,ds))label='Floor';
+    var satCh=full(D,add(ds,-1),'channel'),ch=full(D,ds,'channel')&&satCh;
+    if(ch||full(D,ds,'feed'))label='Planned';else if(hasReading(D,ds))label='Floor';
     return {label:label||'—',open:!label&&!closed(D,ds,now)};
   }
   if(d===6){
-    if(full(kept(D,ds,'channel'))||full(kept(D,add(ds,1),'channel')))label='Planned';
+    if(full(D,ds,'channel')||full(D,add(ds,1),'channel'))label='Planned';
     else if(hasReading(D,ds))label='Floor';
   }else{
-    if(full(kept(D,ds,'bed'))||full(kept(D,ds,'gap')))label='Planned';
+    if(full(D,ds,'bed')||full(D,ds,'gap'))label='Planned';
     else if(hasReading(D,ds))label='Floor';
   }
   if(label)return {label:label,open:false};
@@ -58,7 +63,7 @@ function plan(D,ds,now){
   var shut=d===6?closed(D,add(ds,1),now):closed(D,ds,now);
   return shut?{label:'Missed',open:false}:{label:'—',open:true};
 }
-function mindMin(D,ds){var s=day(D,ds).slots,k=Object.keys(s);return k.length?k.reduce(function(a,x){return a+s[x].min;},0):null;}
+function mindMin(D,ds){var e=entries(D,ds);return e.length?e.reduce(function(a,x){return a+x.min;},0):null;}
 
 /* Day check: stress 0-2 + disposition 0-2 + 1 if the day was Missed. */
 function check(D,ds,now){
@@ -105,6 +110,30 @@ function ics(time,today){
   var t=time.replace(':','')+'00',d=add(today,1).replace(/-/g,'');
   return ['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Crystal Crowned//EN','CALSCALE:GREGORIAN','METHOD:PUBLISH','BEGIN:VEVENT','UID:crystal-crowned-daily','DTSTAMP:'+today.replace(/-/g,'')+'T000000Z','DTSTART:'+d+'T'+t,'DURATION:PT5M','RRULE:FREQ=DAILY','SUMMARY:Check Crystal Crowned','TRANSP:TRANSPARENT','BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:Check Crystal Crowned','TRIGGER:PT0M','END:VALARM','END:VEVENT','END:VCALENDAR',''].join('\r\n');
 }
+/* Which slot a reading session belongs to, from its start time. */
+function slotAt(ds,time){
+  var d=dow(ds),t=Number(time.slice(0,2))*60+Number(time.slice(3));if(d===0||d===6)return 'feed';
+  return t>=21*60+30||t<DAY_START*60?'bed':t>=17*60?'gap':'lunch';
+}
+function span(start,endTime){ /* minutes from a local start to a clock time, past midnight if needed */
+  var a=Number(start.slice(11,13))*60+Number(start.slice(14,16)),b=Number(endTime.slice(0,2))*60+Number(endTime.slice(3));return (b-a+1440)%1440;
+}
+function local(ms){var d=new Date(ms);return ymd(d)+'T'+pad(d.getHours())+':'+pad(d.getMinutes());}
+
+/* Do Not Forget. Each open item counts once, in its nearest window; past due counts in 24 h. */
+function dueIn(x,now){
+  if(!x.due)return null;var n=new Date(now||Date.now());
+  if(x.time){var p=parse(x.due);p.setHours(+x.time.slice(0,2),+x.time.slice(3));return (p-n)/864e5;}
+  return Math.round((parse(x.due)-parse(appToday(now)))/864e5);
+}
+function late(x,now){var d=dueIn(x,now);return d!=null&&d<0;}
+function counts(D,now){var c=[0,0,0];D.dnf.forEach(function(x){var d=x.closed?null:dueIn(x,now);if(d==null)return;if(d<=1)c[0]++;else if(d<=7)c[1]++;else if(d<=30)c[2]++;});return c;}
+function itemIcs(x,now){
+  var t=x.time||'18:00',first=x.due,n=new Date(now||Date.now()),z=ymd(n);
+  if(x.remind!=='once'){first=z;if(t<=pad(n.getHours())+':'+pad(n.getMinutes()))first=add(z,1);}
+  var s=ics(t,add(first,-1)).replace('UID:crystal-crowned-daily','UID:crystal-crowned-'+x.id);
+  return x.remind==='once'?s.replace('RRULE:FREQ=DAILY\r\n',''):s.replace('RRULE:FREQ=DAILY','RRULE:FREQ='+(x.remind==='weekly'?'WEEKLY':'DAILY')+(x.due?';UNTIL='+x.due.replace(/-/g,'')+'T235959':''));
+}
 /* Keeps only known fields, so a damaged or edited file can't bring anything else in. */
 function clean(x,today){
   function isD(s){return typeof s==='string'&&/^\d{4}-\d\d-\d\d$/.test(s)&&ymd(parse(s))===s;}
@@ -121,8 +150,19 @@ function clean(x,today){
     o.days[ds]=b;
   });
   Object.keys(x.weeks||{}).forEach(function(w){if(!isD(w)||monday(w)!==w)return;var a=x.weeks[w]||{},b={};if(Object.prototype.hasOwnProperty.call(LOAD,a.load))b.load=a.load;if(a.screen!=null){var s=num(a.screen,0,1440),sd=num(a.screenDays,1,7);if(s!=null){b.screen=s;if(sd)b.screenDays=sd;}}o.weeks[w]=b;});
+  function str(s,n){return typeof s==='string'?s.replace(/[\u0000-\u001f]+/g,' ').trim().slice(0,n):'';}
+  function id(s){return typeof s==='string'&&/^[a-z0-9]{4,24}$/.test(s);}
+  function list(a){var h={};return (Array.isArray(a)?a:[]).filter(function(q){if(!q||!id(q.id)||h[q.id])return false;h[q.id]=1;return true;});}
+  o.dnf=list(x.dnf).map(function(q){return {id:q.id,text:str(q.text,300),due:isD(q.due)?q.due:null,time:isT(q.time)?q.time:null,remind:['once','daily','weekly'].indexOf(q.remind)>=0?q.remind:'none',closed:isD(q.closed)?q.closed:null,how:q.how==='letgo'?'letgo':'done'};}).filter(function(q){return q.text;});
+  var ok={};
+  o.books=list(x.books).map(function(q){var b={id:q.id,k:str(q.k,600)};['title','author','series','genre','released','format','status','finished','review','rating'].forEach(function(f){b[f]=str(q[f],300);});b.page=q.page==null||q.page===''?null:num(q.page,0,99999);b.unit=q.unit==='%'?'%':'page';b.past=(Array.isArray(q.past)?q.past:[]).map(function(s){return str(s,10);}).filter(Boolean);return b;}).filter(function(b){if(b.title)ok[b.id]=1;return b.title;});
+  function stamp(s){return typeof s==='string'&&isD(s.slice(0,10))&&s[10]==='T'&&isT(s.slice(11));}
+  o.sessions=list(x.sessions).filter(function(q){return id(q.book)&&isD(q.day)&&stamp(q.start)&&isT(q.end)&&num(q.min,1,1439)&&Object.prototype.hasOwnProperty.call(SLOTS,q.slot);}).map(function(q){return {id:q.id,book:q.book,day:q.day,start:q.start,end:q.end,min:num(q.min,1,1439),from:num(q.from,0,99999)||0,to:num(q.to,0,99999)||0,unit:q.unit==='%'?'%':'page',slot:q.slot,done:!!q.done};});
+  var cu=x.cur||{};o.cur={paper:ok[cu.paper]?cu.paper:null,digital:ok[cu.digital]?cu.digital:null};
+  var lv=x.live;o.live=lv&&ok[lv.book]&&stamp(lv.start)?{book:lv.book,start:lv.start,from:num(lv.from,0,99999)||0,unit:lv.unit==='%'?'%':'page'}:null;
+  o.listDoc=typeof x.listDoc==='string'?x.listDoc.slice(0,2e6):'';
   return o;
 }
-root.CC={pad:pad,ymd:ymd,parse:parse,add:add,dow:dow,monday:monday,appToday:appToday,SLOTS:SLOTS,STREAMS:STREAMS,LOAD:LOAD,slotsFor:slotsFor,day:day,sleepHours:sleepHours,sleepQuality:sleepQuality,plan:plan,mindMin:mindMin,check:check,week:week,guidance:guidance,report:report,ics:ics,clean:clean};
+root.CC={pad:pad,ymd:ymd,parse:parse,add:add,dow:dow,monday:monday,appToday:appToday,SLOTS:SLOTS,STREAMS:STREAMS,LOAD:LOAD,slotsFor:slotsFor,day:day,sleepHours:sleepHours,sleepQuality:sleepQuality,plan:plan,mindMin:mindMin,check:check,week:week,guidance:guidance,report:report,ics:ics,clean:clean,entries:entries,slotAt:slotAt,span:span,local:local,dueIn:dueIn,late:late,counts:counts,itemIcs:itemIcs};
 if(typeof module!=='undefined')module.exports=root.CC;
 })(typeof window!=='undefined'?window:globalThis);
