@@ -111,7 +111,7 @@ function clean(x,today){
   function isT(s){return typeof s==='string'&&/^([01]\d|2[0-3]):[0-5]\d$/.test(s);}
   function num(v,lo,hi){v=Math.round(Number(v));return v>=lo&&v<=hi?v:null;}
   x=x&&typeof x==='object'?x:{};var st=x.settings||{};
-  var o={v:1,start:isD(x.start)?x.start:today,days:{},weeks:{},settings:{lastBackup:Number(st.lastBackup)||0,alertTime:isT(st.alertTime)?st.alertTime:'18:00',bed:isT(st.bed)?st.bed:'23:00',wake:isT(st.wake)?st.wake:'05:00',mins:{}}};
+  var o={v:1,start:isD(x.start)?x.start:today,days:{},weeks:{},settings:{lastBackup:Number(st.lastBackup)||0,alertTime:isT(st.alertTime)&&/:[03]0$/.test(st.alertTime)?st.alertTime:'18:00',bed:isT(st.bed)?st.bed:'23:00',wake:isT(st.wake)?st.wake:'05:00',mins:{}}};
   Object.keys(SLOTS).forEach(function(k){var m=num((st.mins||{})[k],1,600);if(m)o.settings.mins[k]=m;});
   Object.keys(x.days||{}).forEach(function(ds){
     var a=x.days[ds];if(!isD(ds)||!a)return;var b={slots:{}};
@@ -120,7 +120,7 @@ function clean(x,today){
     if(a.check)b.check={stress:a.check.stress==null?null:num(a.check.stress,0,2),disp:a.check.disp==null?null:num(a.check.disp,0,2)};
     o.days[ds]=b;
   });
-  Object.keys(x.weeks||{}).forEach(function(w){if(!isD(w)||monday(w)!==w)return;var a=x.weeks[w]||{},b={};if(Object.prototype.hasOwnProperty.call(LOAD,a.load))b.load=a.load;if(a.screen!=null){var s=num(a.screen,0,1440);if(s!=null)b.screen=s;}o.weeks[w]=b;});
+  Object.keys(x.weeks||{}).forEach(function(w){if(!isD(w)||monday(w)!==w)return;var a=x.weeks[w]||{},b={};if(Object.prototype.hasOwnProperty.call(LOAD,a.load))b.load=a.load;if(a.screen!=null){var s=num(a.screen,0,1440),sd=num(a.screenDays,1,7);if(s!=null){b.screen=s;if(sd)b.screenDays=sd;}}o.weeks[w]=b;});
   return o;
 }
 root.CC={pad:pad,ymd:ymd,parse:parse,add:add,dow:dow,monday:monday,appToday:appToday,SLOTS:SLOTS,STREAMS:STREAMS,LOAD:LOAD,slotsFor:slotsFor,day:day,sleepHours:sleepHours,sleepQuality:sleepQuality,plan:plan,mindMin:mindMin,check:check,week:week,guidance:guidance,report:report,ics:ics,clean:clean};

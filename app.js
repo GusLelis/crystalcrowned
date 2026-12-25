@@ -1,9 +1,9 @@
 /* Crystal Crowned screens. Stage 1: check-ins, week, report, backup, calendar alert test. */
 (function(){
 'use strict';
-var VERSION='1.0.0 · stage 1',IDLE=5*60*1000;
+var VERSION='1.0.1 · stage 1',IDLE=5*60*1000;
 var D=null,screen='',tab='today',date=null,mon=null,sheet=null,draft={},err='',last=Date.now(),sparkle=false;
-var gateRec=false,newCode='',rp={r:'4w',from:'',to:''},bk=null,rs=null,wipeAsk=false,timer=null;
+var gateRec=false,newCode='',rp={r:'4w',from:'',to:''},bk=null,rs=null,wipeAsk=false,timer=null,sc=null;
 var ACT={},FORM={},CHG={},app=document.getElementById('app');
 var WD=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'],MO=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 function h(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
@@ -98,6 +98,19 @@ function vSlot(){
 
 /* week */
 function hm(m){return Math.floor(m/60)+' h '+CC.pad(m%60)+' min';}
+function screenCard(m,W){
+  if(sc&&sc.busy)return '<p>Reading the screenshot… <span id="sc-p"></span></p><p class="muted small" style="margin-top:8px">The first time takes longer.</p>';
+  if(sc){
+    var ck=sc.check||{},miss=sc.total==null||sc.social==null||sc.ent==null||!sc.days;
+    return '<p>'+(miss?'Some values weren’t found. Fill in the empty ones.':ck.social||ck.ent?'Two readings disagreed on a value marked “check”. Compare it with the screenshot.':'Check these against the screenshot.')+'</p><p class="muted small" style="margin-top:4px">Totals for the whole week. The app works out the daily average.</p><form id="f-shot">'+
+      '<div class="two">'+inp('q-s','Social'+(ck.social?' · check':''),'text',sc.social==null?'':dur(sc.social),'placeholder="1h 49m" autocomplete="off"')+inp('q-e','Entertainment'+(ck.ent?' · check':''),'text',sc.ent==null?'':dur(sc.ent),'placeholder="1h 42m" autocomplete="off"')+'</div>'+
+      '<div class="two">'+inp('q-d','Days covered','number',sc.days||'','inputmode="numeric" min="1" max="7"')+'<label class="fld"><span class="label">Save to week of</span><select id="q-w">'+sc.opts.map(function(w){return '<option value="'+w+'"'+(w===sc.week?' selected':'')+'>'+h(short(w))+'</option>';}).join('')+'</select></label></div>'+
+      '<div class="err" role="alert" id="e-shot"></div><button class="primary wide">Save</button></form><button class="link wide" data-a="scno">Cancel</button>';
+  }
+  var o=W.screen==null?'<p class="muted">Social and Entertainment, daily average.</p>':'<div class="stats"><div style="grid-column:1/-1"><b>'+dur(W.screen)+'</b><span class="label">Social + Entertainment a day</span></div></div>'+(W.screenDays&&W.screenDays<7?'<p class="muted small" style="margin-top:8px">'+W.screenDays+' of 7 days. Import again when the week is over.</p>':'');
+  return o+'<label class="filebtn">Import a screenshot<input type="file" accept="image/*" data-c="shot"></label><p class="muted small" style="margin-top:8px">iPhone Settings → Screen Time → See All App & Website Activity → Week, showing categories. The picture is read on this phone and not kept.</p><button class="link wide" data-a="scman">Type it instead</button>';
+}
+function dur(m){return (m>=60?Math.floor(m/60)+'h ':'')+(m%60)+'m';}
 function vWeek(){
   var t=CC.appToday(),now=CC.monday(t),m=mon||now,w=CC.week(D,m),W=D.weeks[m]||{},o=top('Week',m+' → '+CC.add(m,6))+'<main class="wrap">',rows='';
   o+=card('','','<div class="stats"><div><b>'+(w.rate==null?'—':w.rate+'%')+'</b><span class="label">Plan rate</span></div><div><b>'+(w.avgSleep==null?'—':w.avgSleep.toFixed(1))+'</b><span class="label">Sleep h</span></div><div><b>'+h(w.quality||'—')+'</b><span class="label">Usual sleep</span></div></div>');
@@ -109,7 +122,7 @@ function vWeek(){
   else b=(w.suggest?'<p>Suggested: <span class="strong">'+CC.LOAD[w.suggest].n+'</span>. '+h(w.why)+'.</p>':'<p class="muted">Nothing logged to base a suggestion on.</p>')+'<div class="crys">'+Object.keys(CC.LOAD).map(function(k){return '<button data-a="load" data-v="'+k+'" aria-pressed="'+(W.load===k)+'">'+crystal(k)+'<span>'+CC.LOAD[k].n+'</span><small>'+CC.LOAD[k].d+'</small></button>';}).join('')+'</div><p class="muted small" style="margin-top:12px">'+(W.load?'Confirmed. It sets the week of '+h(short(CC.add(m,7)))+'.':'Tap one to confirm. It sets next week, Body and Mind.')+'</p>';
   o+=card('Load check','',b);
   var a=(D.weeks['2026-12-28']||{}).screen,z=(D.weeks['2027-01-04']||{}).screen,base=a!=null&&z!=null?Math.round((a+z)/2):null;
-  o+=card('Screen time','','<p class="muted">Social and Entertainment, daily average from the iPhone’s Screen Time.</p><form id="f-screen"><div class="two">'+inp('sc-h','Hours','number',W.screen==null?'':String(Math.floor(W.screen/60)),'inputmode="numeric" min="0" max="23"')+inp('sc-m','Minutes','number',W.screen==null?'':String(W.screen%60),'inputmode="numeric" min="0" max="59"')+'</div><button class="wide">Save</button></form>'+(base!=null?'<p style="margin-top:12px">Baseline: <span class="strong">'+hm(base)+'</span></p>':''));
+  o+=card('Screen time','',screenCard(m,W)+(base!=null?'<p style="margin-top:12px">Baseline: <span class="strong">'+hm(base)+'</span></p>':''));
   o+='<div class="seg"><button data-a="wk" data-v="-7">Previous week</button>'+(m<now?'<button data-a="wk" data-v="7">Next week</button>':'')+'</div>';
   return o+'</main>';
 }
@@ -133,8 +146,10 @@ function vSettings(){
   else if(rs)b='<p>Backup from <span class="strong">'+h(rs.box.created||'an unknown date')+'</span></p><form id="f-rs">'+inp('r1','Backup passphrase','password','','autocomplete="current-password"')+'<div class="err" role="alert" id="e-rs"></div><button class="primary wide" id="r-go">Open</button></form><button class="link wide" data-a="rsno">Cancel</button>';
   else b='<label class="filebtn" style="margin-top:0">Choose a backup file<input type="file" data-c="rsfile"></label>';
   o+=card('Restore','',b);
-  b='<p>A daily “Check Crystal Crowned” alert in the iPhone calendar. Try these in order and tell me which one opens the calendar.</p>'+inp('al','Time','time',s.alertTime,'data-c="alert"')+'<button class="wide" data-a="ics1">1 · Share to Calendar</button><button class="wide" data-a="ics2">2 · Open the event file</button><button class="wide" data-a="ics3">3 · Open the online event, 18:00</button><p class="muted small" style="margin-top:12px">Delete the test event before trying the next one, so you don’t end up with two.</p>';
-  o+=card('Calendar alert','<span class="label">Test</span>',b);
+  b='<p>One daily “Check Crystal Crowned” alert in the iPhone calendar.</p><label class="fld"><span class="label">Time</span><select data-c="alert">';
+  for(var q=0;q<48;q++){var qt=CC.pad(Math.floor(q/2))+':'+(q%2?'30':'00');b+='<option'+(qt===s.alertTime?' selected':'')+'>'+qt+'</option>';}
+  b+='</select></label><button class="wide" data-a="ics">Add to Calendar</button><p class="muted small" style="margin-top:12px">Needs a connection. To change the time later, delete the old event first.</p>';
+  o+=card('Calendar alert','',b);
   b=newCode?'<p>The old recovery code no longer works. Write this one down.</p><div class="code">'+h(newCode)+'</div><button class="wide" data-a="codehide">I wrote it down</button>':'<form id="f-pin">'+inp('n1','New PIN, 6+ characters','password','','autocomplete="new-password"')+inp('n2','Again','password','','autocomplete="new-password"')+'<div class="err" role="alert" id="e-pin"></div><button class="wide" id="n-go">Change PIN</button></form><button class="link wide" data-a="mkcode">Make a new recovery code</button>';
   o+=card('Security','',b);
   o+=card('Erase','',wipeAsk?'<p>This erases everything on this phone. Backup files stay where you saved them.</p>'+inp('w1','Type ERASE','text','','autocapitalize="characters" autocomplete="off"')+'<button class="wide" data-a="wipe">Erase everything</button><button class="link wide" data-a="wipeno">Cancel</button>':'<button class="wide" style="margin-top:0" data-a="wipeask">Erase all data</button>');
@@ -152,7 +167,7 @@ function busy(id,m){var b=el(id);if(b){b.disabled=true;b.textContent=m;}}
 function pair(a,b,n,e){var x=val(a);if(x.length<n){fail(e,'Use at least '+n+' characters.');return null;}if(x!==val(b)){fail(e,'The two entries differ.');return null;}return x;}
 
 /* lock */
-function lock(){Vault.lock();D=null;sheet=null;draft={};newCode='';bk=rs=null;wipeAsk=false;date=mon=null;tab='today';gateRec=false;rp={r:'4w',from:'',to:''};screen='lock';render(true);}
+function lock(){Vault.lock();D=null;sc=null;sheet=null;draft={};newCode='';bk=rs=null;wipeAsk=false;date=mon=null;tab='today';gateRec=false;rp={r:'4w',from:'',to:''};screen='lock';render(true);}
 function enter(){screen='main';tab='today';last=Date.now();newCode='';if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(function(){});render(true);}
 function idle(){if(Vault.open()&&Date.now()-last>IDLE)lock();}
 ['pointerdown','keydown','input'].forEach(function(e){document.addEventListener(e,function(){if(Vault.open()&&Date.now()-last>IDLE)lock();last=Date.now();},{capture:true,passive:true});});
@@ -164,11 +179,11 @@ document.addEventListener('visibilitychange',function(){if(document.hidden)retur
 ACT.lock=lock;
 ACT.rec=function(){gateRec=!gateRec;render();};
 ACT.codeok=function(){if(!el('wrote').checked){fail('err','Tick the box once it’s on paper.');return;}enter();};
-ACT.tab=function(v){tab=v;date=mon=null;draft={};newCode='';render(true);};
+ACT.tab=function(v){sc=null;tab=v;date=mon=null;draft={};newCode='';render(true);};
 ACT.goweek=function(v){tab='week';mon=v;render(true);};
-ACT.open=function(v){tab='today';date=v;draft={};render(true);};
+ACT.open=function(v){sc=null;tab='today';date=v;draft={};render(true);};
 ACT.day=function(v){var t=CC.appToday();date=v==='0'?null:CC.add(date||t,+v);if(date>=t)date=null;draft={};render(true);};
-ACT.wk=function(v){var n=CC.monday(CC.appToday());mon=CC.add(mon||n,+v);if(mon>=n)mon=null;render(true);};
+ACT.wk=function(v){sc=null;var n=CC.monday(CC.appToday());mon=CC.add(mon||n,+v);if(mon>=n)mon=null;render(true);};
 ACT.sfast=function(v){draft.sleep.fast=v==='1';render();};
 ACT.smany=function(v){draft.sleep.many=v==='1';render();};
 ACT.sedit=function(){draft.sleep=Object.assign({},CC.day(D,CC.add(date||CC.appToday(),-1)).sleep);render();};
@@ -210,10 +225,7 @@ function send(name,text,mime){
 }
 function down(name,text,mime){var a=document.createElement('a'),u=URL.createObjectURL(new Blob([text],{type:mime}));a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(u);},5000);return true;}
 CHG.alert=function(t){if(t.value){D.settings.alertTime=t.value;save();}};
-function event(){return CC.ics(D.settings.alertTime,CC.appToday());}
-ACT.ics1=function(){send('check-crystal-crowned.ics',event(),'text/calendar');};
-ACT.ics2=function(){location.href='data:text/calendar;charset=utf-8,'+encodeURIComponent(event());};
-ACT.ics3=function(){location.href='daily-alert-1800.ics';};
+ACT.ics=function(){location.href='alerts/'+D.settings.alertTime.replace(':','')+'.ics';};
 ACT.bksave=function(){send(bk.name,bk.text,'application/json').then(function(ok){if(!ok||!D)return;D.settings.lastBackup=Date.now();bk=null;save('Backup done');render();});};
 ACT.bkno=function(){bk=null;render();};ACT.rsno=function(){rs=null;render();};
 ACT.rsyes=function(){D=rs.data;rs=null;save('Backup restored');tab='today';render(true);};
@@ -228,7 +240,24 @@ FORM['f-newpin']=function(){var p=pair('p1','p2',6,'err');if(!p)return;busy('go'
 FORM['f-pin']=function(){var p=pair('n1','n2',6,'e-pin');if(!p)return;busy('n-go','Saving…');Vault.setPin(p).then(function(){render();toast('PIN changed');},function(){fail('e-pin','Could not save.','n-go','Change PIN');});};
 FORM['f-bk']=function(){var p=pair('b1','b2',12,'e-bk');if(!p)return;busy('b-go','Encrypting…');var t=CC.ymd(new Date());Vault.backup(p,D,t).then(function(x){if(!D)return;bk={name:'crystal-crowned-backup-'+t+'.json',text:x};render();},function(){fail('e-bk','Could not encrypt. Try again.','b-go','Encrypt a backup');});};
 FORM['f-rs']=function(){busy('r-go','Opening…');Vault.openBackup(val('r1'),rs.box).then(function(x){if(!rs)return;rs.data=CC.clean(x,CC.appToday());render();},function(){fail('e-rs','Wrong passphrase, or the file is damaged.','r-go','Open');});};
-FORM['f-screen']=function(){var a=val('sc-h'),b=val('sc-m'),m=mon||CC.monday(CC.appToday()),n=(+a||0)*60+(+b||0);if(a===''&&b===''){if(D.weeks[m])delete D.weeks[m].screen;save('Cleared');return;}if(!(n>=0&&n<=1440)){toast('Check the time.');return;}D.weeks[m]=D.weeks[m]||{};D.weeks[m].screen=Math.round(n);save('Screen time saved');render();};
+/* An iPhone week usually runs Sunday to Saturday; it is filed under the Monday inside it. */
+function shotWeek(last){var t=CC.appToday(),w=CC.add(t,1-CC.dow(t)-(last?7:0)),n=CC.monday(t);return w>n?n:w;}
+function shotOpen(x){var n=CC.monday(CC.appToday()),o=[];for(var i=0;i<6;i++)o.push(CC.add(n,-7*i));x.opts=o;if(o.indexOf(x.week)<0)o.push(x.week);sc=x;render();}
+CHG.shot=function(t){
+  var f=t.files[0],me={busy:1};if(!f)return;sc=me;render();
+  ScreenRead.read(f,function(n){last=Date.now();var e=el('sc-p');if(e)e.textContent=n+'%';}).then(function(r){
+    if(sc!==me||!D)return;if(!r.ok){sc=null;render();toast('That doesn’t look like the Screen Time week view.');return;}
+    r.week=r.last||!mon?shotWeek(r.last):mon;shotOpen(r);
+  },function(){if(sc!==me)return;sc=null;render();toast('Could not read it. Check the connection the first time, or type it.');});
+};
+ACT.scman=function(){var m=mon||CC.monday(CC.appToday());shotOpen({social:null,ent:null,days:7,total:0,week:m});};
+ACT.scno=function(){sc=null;render();};
+FORM['f-shot']=function(){
+  var a=ScreenRead.minutes(val('q-s')),b=ScreenRead.minutes(val('q-e')),d=Math.round(+val('q-d')),w=val('q-w');
+  if(a==null||b==null){fail('e-shot','Write times like 1h 49m or 44m.');return;}if(!(d>=1&&d<=7)){fail('e-shot','Days covered is 1 to 7.');return;}
+  if((a+b)/d>1440){fail('e-shot','That is more than 24 hours a day.');return;}
+  D.weeks[w]=D.weeks[w]||{};D.weeks[w].screen=Math.round((a+b)/d);D.weeks[w].screenDays=d;sc=null;mon=w===CC.monday(CC.appToday())?null:w;save('Screen time saved');render();
+};
 document.addEventListener('submit',function(e){e.preventDefault();if(FORM[e.target.id])FORM[e.target.id]();});
 document.addEventListener('click',function(e){var b=e.target.closest('[data-a]');if(!b)return;var a=b.getAttribute('data-a');if(a==='bg'){if(e.target===b)ACT.close();return;}if(ACT[a])ACT[a](b.getAttribute('data-v'));});
 document.addEventListener('change',function(e){var k=e.target.getAttribute('data-c');if(k&&CHG[k])CHG[k](e.target);});
