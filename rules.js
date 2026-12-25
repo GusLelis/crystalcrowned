@@ -161,6 +161,14 @@ function clean(x,today){
   var cu=x.cur||{};o.cur={paper:ok[cu.paper]?cu.paper:null,digital:ok[cu.digital]?cu.digital:null};
   var lv=x.live;o.live=lv&&ok[lv.book]&&stamp(lv.start)?{book:lv.book,start:lv.start,from:num(lv.from,0,99999)||0,unit:lv.unit==='%'?'%':'page'}:null;
   o.listDoc=typeof x.listDoc==='string'?x.listDoc.slice(0,2e6):'';
+  function long(s,n){return typeof s==='string'?s.replace(/\r\n?/g,'\n').replace(/[\u0000-\u0009\u000b-\u001f]+/g,' ').trim().slice(0,n):'';}
+  o.wish=Array.isArray(x.wish)?list(x.wish).map(function(q){var w={id:q.id,k:str(q.k,600)};['title','author','series','released','role','wave','source','genre'].forEach(function(f){w[f]=str(q[f],400);});return w;}).filter(function(w){return w.title;}):null;
+  o.revDoc=typeof x.revDoc==='string'?x.revDoc.slice(0,2e6):'';
+  o.reviews=list(x.reviews).map(function(q){var r={id:q.id,k:str(q.k,600)};['title','author','rating','finished'].forEach(function(f){r[f]=str(q[f],300);});['line','worked','didnt','steal','extra'].forEach(function(f){r[f]=long(q[f],8000);});r.more=q.more==='Y'||q.more==='N'?q.more:'';return r;}).filter(function(r){return r.title;});
+  o.people=list(x.people).map(function(q){return {id:q.id,name:str(q.name,120),who:long(q.who,2000),books:(Array.isArray(q.books)?q.books:[]).filter(function(b,i,z){return ok[b]&&z.indexOf(b)===i;})};}).filter(function(q){return q.name&&q.books.length;});
+  var who={};o.people.forEach(function(q){who[q.id]=q;});
+  o.notes=list(x.notes).filter(function(q){return ok[q.book]&&['char','plot','idea'].indexOf(q.type)>=0&&(q.type!=='char'||(who[q.person]&&who[q.person].books.indexOf(q.book)>=0));}).map(function(q){return {id:q.id,book:q.book,type:q.type,person:q.type==='char'?q.person:null,text:long(q.text,8000),place:str(q.place,40),day:isD(q.day)?q.day:today};}).filter(function(q){return q.text;});
+  o.draft=null;if(x.draft&&['note','person','review'].indexOf(x.draft.kind)>=0){o.draft={};Object.keys(x.draft).slice(0,30).forEach(function(k){var v=x.draft[k];if(/^[a-z]{1,10}$/.test(k)&&(v===null||typeof v==='boolean'||typeof v==='string'))o.draft[k]=typeof v==='string'?v.slice(0,8000):v;});}
   return o;
 }
 root.CC={pad:pad,ymd:ymd,parse:parse,add:add,dow:dow,monday:monday,appToday:appToday,SLOTS:SLOTS,STREAMS:STREAMS,LOAD:LOAD,slotsFor:slotsFor,day:day,sleepHours:sleepHours,sleepQuality:sleepQuality,plan:plan,mindMin:mindMin,check:check,week:week,guidance:guidance,report:report,ics:ics,clean:clean,entries:entries,slotAt:slotAt,span:span,local:local,dueIn:dueIn,late:late,counts:counts,itemIcs:itemIcs};

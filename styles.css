@@ -102,3 +102,13 @@ nav button{font-size:11px}[hidden]{display:none!important}
 .sheet select{background-color:var(--night-800)}
 input::placeholder{color:var(--lilac-muted);opacity:.8;font-weight:400}
 textarea{font:400 16px/22px var(--sans);color:var(--lilac);background:var(--night-800);border:1px solid var(--night-600);border-radius:6px;padding:12px;width:100%;margin-top:12px;resize:vertical}
+.top h1.sm{font-size:36px;line-height:42px}
+.subs{display:flex;gap:8px;overflow-x:auto;margin:0 -16px 24px;padding:2px 16px;scrollbar-width:none}.subs::-webkit-scrollbar{display:none}
+.subs button{flex:none;padding:8px 14px}.subs button[aria-pressed=true]{border-color:var(--lilac);background:var(--night-600);box-shadow:inset 0 0 0 1px var(--lilac)}
+.sec{font-size:36px;line-height:42px;margin:0 0 16px}
+.para{white-space:pre-wrap;overflow-wrap:anywhere}
+button.note{display:block;width:100%;text-align:left;font-weight:400;line-height:22px;margin-top:12px;padding:12px;background:var(--night-700)}.note .label{display:block;margin-bottom:4px}.in>button.note:first-child{margin-top:0}
+button.up{margin:0}
+.sheet textarea{margin-top:0}.sheet>textarea{margin-top:12px}
+.subs{position:relative}
+.subs [data-a=cback]{position:sticky;left:0;z-index:1;box-shadow:0 0 0 6px var(--night-900)}

@@ -1,4 +1,4 @@
-# Crystal Crowned 1.1.0, stage 2 · Setup
+# Crystal Crowned 1.2.0 · Setup
 
 ## Put it on GitHub
 1. On GitHub: **New repository** → name it `crystal-crowned` → **Public** (free GitHub Pages needs that) → Create.
