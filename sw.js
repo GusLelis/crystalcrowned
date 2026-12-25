@@ -1,0 +1,18 @@
+/* Crystal Crowned offline copy. Everything is served from the phone; a new version replaces the whole set at once.
+   Only this app's own caches are ever cleared, so other apps on the same address are left alone. */
+var PREFIX='crystal-crowned-',CACHE=PREFIX+'v1.0.0-s1';
+var CORE=['./','index.html','styles.css','rules.js','vault.js','app.js','manifest.webmanifest','icon-180.png','icon-192.png','icon-512.png',
+ 'cormorant-garamond-latin-600-normal.woff2','cormorant-garamond-latin-ext-600-normal.woff2',
+ 'inter-latin-400-normal.woff2','inter-latin-600-normal.woff2','inter-latin-700-normal.woff2',
+ 'inter-latin-ext-400-normal.woff2','inter-latin-ext-600-normal.woff2','inter-latin-ext-700-normal.woff2'];
+self.addEventListener('install',function(e){
+  e.waitUntil(caches.open(CACHE).then(function(c){return c.addAll(CORE.map(function(u){return new Request(u,{cache:'reload'});}));}).then(function(){return self.skipWaiting();}));
+});
+self.addEventListener('activate',function(e){
+  e.waitUntil(caches.keys().then(function(ks){return Promise.all(ks.filter(function(k){return k.indexOf(PREFIX)===0&&k!==CACHE;}).map(function(k){return caches.delete(k);}));}).then(function(){return self.clients.claim();}));
+});
+self.addEventListener('fetch',function(e){
+  var r=e.request,u=new URL(r.url);
+  if(r.method!=='GET'||u.origin!==location.origin||/\.ics$/.test(u.pathname))return;
+  e.respondWith(caches.open(CACHE).then(function(c){return c.match(r,{ignoreSearch:true}).then(function(hit){return hit||fetch(r);});}));
+});
